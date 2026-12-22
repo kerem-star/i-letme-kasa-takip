@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172554"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="İşletmem"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/icon-180.png"><title>İşletmem – Kasa Takip</title>
+<style>
+:root{--navy:#172554;--blue:#2563eb;--bg:#f4f6fa;--line:#e5e7eb;--muted:#64748b;--green:#15803d;--red:#b91c1c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#172033;font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--navy);color:#fff;padding:17px max(16px,calc((100% - 1050px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:20px;margin:0}header small{color:#cbd5e1}.wrap{max-width:1050px;margin:18px auto;padding:0 14px}
+nav{display:flex;gap:7px;overflow:auto;padding-bottom:12px}.tab,button{font:inherit;border:0;border-radius:10px;padding:10px 13px;cursor:pointer}
+.tab{background:#fff;border:1px solid var(--line);white-space:nowrap}.tab.active{background:var(--navy);color:white}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:15px;margin-bottom:13px}
+h2{font-size:17px;margin:0 0 13px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:13px}.stat span{font-size:12px;color:var(--muted);display:block}.stat strong{font-size:21px;display:block;margin-top:6px}
+.green{color:var(--green)}.red{color:var(--red)}.muted,.hint{color:var(--muted);font-size:13px;line-height:1.45}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}label{display:block;font-size:13px;color:#475569;margin-bottom:5px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;font:inherit}
+button.primary{background:var(--blue);color:#fff}button.soft{background:#eaf0ff;color:#1d4ed8}button.danger{background:#fee2e2;color:#991b1b}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.hidden{display:none!important}.tablewrap{overflow:auto}
+table{border-collapse:collapse;width:100%;min-width:610px}td,th{padding:10px 8px;text-align:left;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);background:#fafafa}
+.empty{text-align:center;padding:22px;color:var(--muted)}.topline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.thumb{width:48px;height:48px;object-fit:cover;border-radius:7px;border:1px solid var(--line)}.badge{display:inline-block;border-radius:20px;background:#f1f5f9;padding:4px 8px;font-size:11px}
+@media(max-width:680px){.grid{grid-template-columns:repeat(2,1fr)}.fields{grid-template-columns:1fr}header{padding:15px}.stat strong{font-size:19px}}
+</style></head>
+<body>
+<header><div><h1>İşletmem – Kasa Takip</h1><small>Günlük gelir • Harcama • Borç takibi</small></div><div style="display:flex;align-items:center;gap:8px"><button id="installApp" class="soft" style="display:none;padding:8px 10px">Uygulamayı yükle</button><span class="badge">Kişisel panel</span></div></header>
+<div class="wrap">
+<nav>
+<button class="tab active" data-page="home">Günlük özet</button>
+<button class="tab" data-page="add">İşlem ekle</button>
+<button class="tab" data-page="debts">Borçlarım</button>
+<button class="tab" data-page="history">Geçmiş / Ay sonu</button>
+<button class="tab" data-page="backup">Yedekleme</button>
+</nav>
+<section id="home">
+<div class="panel"><div class="topline"><h2>Günlük kasa</h2><input id="dayPick" type="date" style="max-width:165px"></div>
+<div class="grid">
+<div class="stat"><span>Toplam gelir</span><strong class="green" id="dayIncome">₺0</strong></div>
+<div class="stat"><span>Toplam harcama</span><strong class="red" id="dayExpense">₺0</strong></div>
+<div class="stat"><span>Günlük kalan</span><strong id="dayNet">₺0</strong></div>
+<div class="stat"><span>POS tahsilatı</span><strong id="dayPos">₺0</strong></div>
+</div><p class="hint">Günlük gelir, işlem ekle bölümünden kaydettiğin tüm gelirlerin toplamıdır. POS / kredi kartı tahsilatları da buraya otomatik dahildir. Günlük kalan = toplam gelir − harcamalar.</p></div>
+<div class="panel"><h2>Seçili günün hareketleri</h2><div id="dayRows"></div></div>
+<div class="panel"><div class="topline"><h2>Toplam borç bakiyem</h2><button class="soft" onclick="page('debts')">Borçlara git</button></div><strong id="debtTotal" style="font-size:23px">₺0</strong></div>
+</section>
+<section id="add" class="hidden">
+<div class="panel"><h2>Gelir veya harcama kaydet</h2>
+<form id="entryForm"><div class="fields">
+<div><label>İşlem türü</label><select id="entryType"><option value="income">Gelir</option><option value="expense">Harcama</option></select></div>
+<div><label>Tutar (₺)</label><input id="entryAmount" type="number" min=".01" step=".01" required placeholder="Örn. 850"></div>
+<div><label>Tarih</label><input id="entryDate" type="date" required></div>
+<div><label>Ödeme / tahsilat şekli</label><select id="entryMethod"><option>Nakit</option><option>Kredi kartı / POS</option><option>Havale / EFT</option><option>Diğer</option></select></div>
+<div><label>Kategori</label><select id="entryCategory"><option>Lastik satışı</option><option>Lastik değişimi</option><option>Lastik tamiri</option><option>Rotbalans</option><option>Mobil yol yardım</option><option>Yemek</option><option>İçecek / market</option><option>Yakıt</option><option>Malzeme / ekipman</option><option>Kira / fatura</option><option>Kişisel harcama</option><option>Diğer</option></select></div>
+<div><label>Açıklama</label><input id="entryNote" placeholder="Örn. öğle yemeği, müşteri adı"></div>
+</div><div class="actions"><button class="primary">Kaydet</button></div></form></div>
+</section>
+<section id="debts" class="hidden">
+<div class="panel"><h2>Borç ekle</h2><form id="debtForm"><div class="fields">
+<div><label>Kime borçluyum?</label><input id="debtWho" required placeholder="Kişi / banka / firma"></div>
+<div><label>Toplam borç (₺)</label><input id="debtAmount" type="number" min=".01" step=".01" required></div>
+<div><label>Son ödeme tarihi</label><input id="debtDue" type="date"></div>
+<div><label>Açıklama</label><input id="debtNote" placeholder="Taksit, kredi, veresiye vb."></div>
+</div><div class="actions"><button class="primary">Borcu kaydet</button></div></form></div>
+<div class="panel"><h2>Borç listem</h2><div class="grid" style="margin-bottom:12px"><div class="stat"><span>Toplam borç</span><strong id="debtOriginalTotal">₺0</strong></div><div class="stat"><span>Toplam ödediğim</span><strong class="green" id="debtPaidTotal">₺0</strong></div><div class="stat"><span>Kalan borç</span><strong class="red" id="debtRemainingTotal">₺0</strong></div></div><div id="debtRows"></div></div>
+</section>
+<section id="history" class="hidden">
+<div class="panel"><h2>Ay sonu özeti</h2><div class="fields"><div><label>Ay seç</label><input id="monthPick" type="month"></div></div>
+<div class="grid" style="margin-top:12px">
+<div class="stat"><span>Gelir</span><strong class="green" id="monthIncome">₺0</strong></div><div class="stat"><span>Harcama</span><strong class="red" id="monthExpense">₺0</strong></div><div class="stat"><span>Kalan</span><strong id="monthNet">₺0</strong></div><div class="stat"><span>POS toplamı</span><strong id="monthPos">₺0</strong></div></div></div>
+<div class="panel"><h2>Aylık işlem listesi</h2><div id="monthRows"></div></div>
+</section>
+<section id="backup" class="hidden"><div class="panel"><h2>Verilerini yedekle</h2><p class="hint">Kayıtlar bu cihazda güvenle saklanır. Cihazlar arası otomatik eşitleme için bulut bağlantısı ayrıca etkinleştirilecektir. Gelir, harcama ve borç kayıtların yedek dosyasına dahildir. Düzenli yedek indir.</p><div class="actions"><button class="primary" id="export">JSON yedeği indir</button><button class="soft" id="exportPdf">PDF raporu oluştur</button><label class="soft" style="padding:10px 13px;border-radius:10px;cursor:pointer">Yedek yükle<input id="import" type="file" accept=".json,application/json" hidden></label></div></div></section>
+</div>
+<script>
+const DBKEY='isletmem_kasa_v2';let db={entries:[],pos:[],debts:[]};
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toLocaleDateString('en-CA');
+const money=n=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(Number(n)||0);
+const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function persist(){localStorage.setItem(DBKEY,JSON.stringify(db));render()}
+function page(id){document.querySelectorAll('main section').forEach(x=>x.classList.add('hidden'));document.querySelectorAll('.wrap>section').forEach(x=>x.classList.add('hidden'));$(id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page===id));render()}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>page(b.dataset.page));
+$('dayPick').value=today();$('entryDate').value=today();$('monthPick').value=today().slice(0,7);
+function sum(a){return a.reduce((s,x)=>s+Number(x.amount||0),0)}
+function rowsTable(items,heads){if(!items.length)return '<div class="empty">Henüz kayıt yok.</div>';return '<div class="tablewrap"><table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+items.join('')+'</tbody></table></div>'}
+function remove(type,id){if(confirm('Bu kaydı silmek istiyor musun?')){db[type]=db[type].filter(x=>x.id!==id);persist()}}
+function paidAmount(debt){return sum(debt.payments||[])}
+function remainingAmount(debt){return Math.max(0,Number(debt.amount||0)-paidAmount(debt))}
+function addDebtPayment(id){const debt=db.debts.find(x=>x.id===id);if(!debt)return;const left=remainingAmount(debt);if(left<=0){alert('Bu borç tamamen ödenmiş.');return}const raw=prompt('Ne kadar ödeme yaptın? Kalan borç: '+money(left));if(raw===null)return;const amount=Number(raw.replace(',','.'));if(!Number.isFinite(amount)||amount<=0){alert('Geçerli bir ödeme tutarı gir.');return}if(amount>left){alert('Ödeme kalan borçtan fazla olamaz.');return}debt.payments=debt.payments||[];debt.payments.push({amount,date:today()});persist()}
+function render(){
+ let day=$('dayPick').value,month=$('monthPick').value;
+ let de=db.entries.filter(x=>x.date===day),di=sum(de.filter(x=>x.type==='income')),dx=sum(de.filter(x=>x.type==='expense')),dp=sum(de.filter(x=>x.type==='income'&&/POS|kart/i.test(x.method||'')));
+ $('dayIncome').textContent=money(di);$('dayExpense').textContent=money(dx);$('dayNet').textContent=money(di-dx);$('dayNet').className=di-dx>=0?'green':'red';$('dayPos').textContent=money(dp);
+ const dayItems=de.map(x=>({kind:x.type==='income'?'Gelir':'Harcama',category:x.category,method:x.method,note:x.note,amount:x.amount,id:x.id,source:'entries'}));$('dayRows').innerHTML=rowsTable(dayItems.map(x=>`<tr><td>${safe(x.kind)}</td><td>${safe(x.category||'—')}</td><td>${safe(x.method||'—')}</td><td>${safe(x.note||'—')}</td><td>${money(x.amount)}</td><td><button class="danger" onclick="remove('${x.source}',${x.id})">Sil</button></td></tr>`),['Tür','Kategori / Banka','Yöntem','Açıklama','Tutar','']);
+ const debtOriginal=sum(db.debts.map(x=>({amount:x.amount}))),debtPaid=sum(db.debts.map(x=>({amount:paidAmount(x)}))),debtRemaining=sum(db.debts.map(x=>({amount:remainingAmount(x)})));
+ $('debtTotal').textContent=money(debtRemaining);$('debtOriginalTotal').textContent=money(debtOriginal);$('debtPaidTotal').textContent=money(debtPaid);$('debtRemainingTotal').textContent=money(debtRemaining);
+ $('debtRows').innerHTML=rowsTable(db.debts.map(x=>`<tr><td>${safe(x.who)}</td><td>${money(x.amount)}</td><td class="green">${money(paidAmount(x))}</td><td class="red">${money(remainingAmount(x))}</td><td>${safe(x.due||'—')}</td><td>${safe(x.note||'—')}</td><td>${remainingAmount(x)>0?`<button class="soft" onclick="addDebtPayment(${x.id})">Ödeme ekle</button>`:'<span class="badge">Ödendi</span>'} <button class="danger" onclick="remove('debts',${x.id})">Sil</button></td></tr>`),['Kime','Toplam borç','Ödenen','Kalan','Son ödeme','Not','İşlem']);
+ let me=db.entries.filter(x=>x.date.startsWith(month)),mp=sum(me.filter(x=>x.type==='income'&&/POS|kart/i.test(x.method||''))),mi=sum(me.filter(x=>x.type==='income')),mx=sum(me.filter(x=>x.type==='expense'));
+ $('monthIncome').textContent=money(mi);$('monthExpense').textContent=money(mx);$('monthNet').textContent=money(mi-mx);$('monthPos').textContent=money(mp);
+ const monthItems=me.map(x=>({date:x.date,kind:x.type==='income'?'Gelir':'Harcama',category:x.category+' · '+(x.method||''),note:x.note,amount:x.amount})).sort((a,b)=>b.date.localeCompare(a.date));$('monthRows').innerHTML=rowsTable(monthItems.map(x=>`<tr><td>${safe(x.date)}</td><td>${safe(x.kind)}</td><td>${safe(x.category||'—')}</td><td>${safe(x.note||'—')}</td><td>${money(x.amount)}</td></tr>`),['Tarih','Tür','Kategori / Banka','Açıklama','Tutar']);
+}
+$('dayPick').onchange=render;$('monthPick').onchange=render;
+$('entryForm').onsubmit=e=>{e.preventDefault();db.entries.unshift({id:Date.now(),type:$('entryType').value,amount:+$('entryAmount').value,date:$('entryDate').value,method:$('entryMethod').value,category:$('entryCategory').value,note:$('entryNote').value});e.target.reset();$('entryDate').value=today();persist();page('home')};
+$('debtForm').onsubmit=e=>{e.preventDefault();db.debts.unshift({id:Date.now(),who:$('debtWho').value,amount:+$('debtAmount').value,due:$('debtDue').value,note:$('debtNote').value,payments:[]});e.target.reset();persist()};
+$('export').onclick=()=>{let a=document.createElement('a'),blob=new Blob([JSON.stringify(db)],{type:'application/json'});a.href=URL.createObjectURL(blob);a.download='isletmem-yedek-'+today()+'.json';a.click();URL.revokeObjectURL(a.href)};
+function exportPdf(){
+ const w=window.open('','_blank');
+ if(!w){alert('PDF oluşturmak için açılır pencereye izin vermelisin.');return}
+ const income=sum(db.entries.filter(x=>x.type==='income'));
+ const expense=sum(db.entries.filter(x=>x.type==='expense'));
+ const pos=sum(db.entries.filter(x=>x.type==='income'&&/POS|kart/i.test(x.method||'')));
+ const original=sum(db.debts.map(x=>({amount:x.amount})));
+ const paid=sum(db.debts.map(x=>({amount:paidAmount(x)})));
+ const remaining=sum(db.debts.map(x=>({amount:remainingAmount(x)})));
+ const transactions=[...db.entries].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const transactionRows=transactions.length?transactions.map(x=>`<tr><td>${safe(x.date||'—')}</td><td>${x.type==='income'?'Gelir':'Harcama'}</td><td>${safe(x.category||'—')}</td><td>${safe(x.method||'—')}</td><td>${safe(x.note||'—')}</td><td class="num">${money(x.amount)}</td></tr>`).join(''):'<tr><td colspan="6" class="empty">Henüz işlem kaydı yok.</td></tr>';
+ const debtRows=db.debts.length?db.debts.map(x=>`<tr><td>${safe(x.who)}</td><td>${safe(x.due||'—')}</td><td>${safe(x.note||'—')}</td><td class="num">${money(x.amount)}</td><td class="num">${money(paidAmount(x))}</td><td class="num">${money(remainingAmount(x))}</td></tr>`).join(''):'<tr><td colspan="6" class="empty">Henüz borç kaydı yok.</td></tr>';
+ const paymentRows=db.debts.flatMap(d=>(d.payments||[]).map(p=>({who:d.who,date:p.date,amount:p.amount}))).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const paymentHtml=paymentRows.length?`<h2>Borç ödeme geçmişi</h2><table><thead><tr><th>Kime</th><th>Tarih</th><th class="num">Ödeme</th></tr></thead><tbody>${paymentRows.map(p=>`<tr><td>${safe(p.who)}</td><td>${safe(p.date||'—')}</td><td class="num">${money(p.amount)}</td></tr>`).join('')}</tbody></table>`:'';
+ w.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>İşletmem - Yedek Raporu</title><style>
+ @page{size:A4;margin:16mm}*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#172033;margin:0}header{background:#172554;color:white;padding:22px 24px;border-radius:10px;margin-bottom:18px}h1{font-size:22px;margin:0 0 5px}header p{margin:0;color:#dbeafe;font-size:10px}.date{float:right;font-size:10px;color:#dbeafe}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0 20px}.card{border:1px solid #dbe2ee;border-radius:8px;padding:11px}.card span{display:block;color:#64748b;font-size:9px;margin-bottom:6px}.card strong{font-size:15px}.green{color:#15803d}.red{color:#b91c1c}h2{font-size:14px;margin:20px 0 8px;border-bottom:2px solid #2563eb;padding-bottom:6px}table{width:100%;border-collapse:collapse;margin-bottom:14px}th{background:#eef2ff;color:#334155;font-weight:bold}th,td{padding:7px 6px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:9px;vertical-align:top}.num{text-align:right;white-space:nowrap}.empty{text-align:center;color:#64748b;padding:16px}.foot{margin-top:22px;padding-top:9px;border-top:1px solid #dbe2ee;color:#64748b;font-size:9px}@media print{header,.card,th{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+ </style></head><body><header><span class="date">Rapor tarihi: ${safe(today())}</span><h1>İşletmem – Kasa ve Borç Raporu</h1><p>Gelir, harcama, tahsilat ve borç kayıtlarının yedek dökümü</p></header>
+ <div class="summary"><div class="card"><span>TOPLAM GELİR</span><strong class="green">${money(income)}</strong></div><div class="card"><span>TOPLAM HARCAMA</span><strong class="red">${money(expense)}</strong></div><div class="card"><span>KASA NETİ</span><strong>${money(income-expense)}</strong></div><div class="card"><span>POS / KART TAHSİLATI</span><strong>${money(pos)}</strong></div><div class="card"><span>TOPLAM ÖDENEN BORÇ</span><strong class="green">${money(paid)}</strong></div><div class="card"><span>KALAN BORÇ</span><strong class="red">${money(remaining)}</strong></div></div>
+ <h2>Gelir ve harcama hareketleri</h2><table><thead><tr><th>Tarih</th><th>Tür</th><th>Kategori</th><th>Yöntem</th><th>Açıklama</th><th class="num">Tutar</th></tr></thead><tbody>${transactionRows}</tbody></table>
+ <h2>Borç durumu</h2><table><thead><tr><th>Kime</th><th>Son ödeme</th><th>Açıklama</th><th class="num">Toplam borç</th><th class="num">Ödenen</th><th class="num">Kalan</th></tr></thead><tbody>${debtRows}</tbody></table>${paymentHtml}<div class="foot">Bu rapor uygulamadaki mevcut kayıtlar kullanılarak oluşturulmuştur. Dijital yedek dosyanı ayrıca JSON olarak saklaman önerilir.</div><script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script>
+</body></html>`);
+ w.document.close();
+}
+$('exportPdf').onclick=exportPdf;
+$('import').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.entries)||!Array.isArray(d.pos)||!Array.isArray(d.debts))throw 0;if(confirm('Mevcut kayıtlar yedektekilerle değiştirilsin mi?')){db=d;db.debts=db.debts.map(x=>({...x,payments:Array.isArray(x.payments)?x.payments:[]}));db.entries=db.entries.concat(db.pos.map(x=>({id:x.id,type:'income',amount:x.amount,date:x.date,method:'Kredi kartı / POS',category:'Diğer',note:[x.bank,x.note].filter(Boolean).join(' · ')})));db.pos=[];persist();alert('Yedek yüklendi.')}}catch{alert('Yedek dosyası okunamadı.')}e.target.value=''};
+try{let saved=JSON.parse(localStorage.getItem(DBKEY));if(saved&&Array.isArray(saved.entries)&&Array.isArray(saved.pos)&&Array.isArray(saved.debts)){db=saved;db.debts=db.debts.map(x=>({...x,payments:Array.isArray(x.payments)?x.payments:[]}));db.entries=db.entries.concat(db.pos.map(x=>({id:x.id,type:'income',amount:x.amount,date:x.date,method:'Kredi kartı / POS',category:'Diğer',note:[x.bank,x.note].filter(Boolean).join(' · ')})));db.pos=[];localStorage.setItem(DBKEY,JSON.stringify(db))}}catch{}
+render();
+</script>
+<script>
+// PWA kurulum ve çevrimdışı önbellek
+let deferredInstallPrompt=null;
+const installButton=document.getElementById('installApp');
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;installButton.style.display='inline-block'});
+installButton.addEventListener('click',async()=>{
+ if(deferredInstallPrompt){deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;installButton.style.display='none';return}
+ const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+ if(isIOS) alert('iPhone’da Safari ile aç: Paylaş düğmesine dokun, ardından “Ana Ekrana Ekle” seçeneğini seç.');
+ else alert('Tarayıcı menüsünden “Uygulamayı yükle” veya “Ana ekrana ekle” seçeneğini kullan.');
+});
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('Çevrimdışı destek etkinleştirilemedi',err)));}
+</script>
+</body></html>
